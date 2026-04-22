@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão IR Master + Dash</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .stat-card { transition: transform 0.2s; }
+        .stat-card:hover { transform: translateY(-5px); }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-extrabold text-slate-900 tracking-tight">Gestão IR <span class="text-indigo-600">Master</span></h1>
+                <p class="text-slate-500">Controle de Declarações e Financeiro</p>
+            </div>
+            <button onclick="openModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-8 py-3 rounded-2xl font-bold shadow-lg transition-all w-full md:w-auto">
+                + Novo Cliente
+            </button>
+        </header>
+
+        <div id="dashboard" class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+            </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-6 space-y-4">
+            <input type="text" id="search" placeholder="Buscar por nome ou CPF..." 
+                   class="w-full p-3 border border-slate-100 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none bg-slate-50"
+                   onkeyup="render()">
+            
+            <div class="flex flex-wrap gap-2 text-sm">
+                <span class="font-bold self-center mr-2 text-slate-700">Filtros:</span>
+                <button onclick="setFilter('all')" class="px-3 py-1 bg-slate-200 rounded-lg hover:bg-slate-300">Todos</button>
+                <button onclick="setFilter('financeiro', 'Aguardando Pagamento')" class="px-3 py-1 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 font-medium border border-red-200">Não Pagou</button>
+                <button onclick="setFilter('declaracao', 'Malha Fina')" class="px-3 py-1 bg-orange-100 text-orange-700 rounded-lg hover:bg-orange-200 font-medium border border-orange-200">Malha Fina</button>
+                <button onclick="setFilter('declaracao', 'Pago')" class="px-3 py-1 bg-emerald-100 text-emerald-700 rounded-lg hover:bg-emerald-200 font-medium border border-emerald-200">IR Pago</button>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 border-b border-slate-200">
+                        <tr>
+                            <th class="p-4 font-bold text-slate-700 text-sm uppercase">Cliente</th>
+                            <th class="p-4 font-bold text-slate-700 text-sm uppercase text-center">Status Declaração</th>
+                            <th class="p-4 font-bold text-slate-700 text-sm uppercase text-center">Financeiro</th>
+                            <th class="p-4 font-bold text-slate-700 text-sm uppercase text-right">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="clientTable" class="divide-y divide-slate-100"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-3xl w-full max-w-2xl p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h2 id="modalTitle" class="text-2xl font-black mb-6 text-slate-800 border-b pb-4 text-center">Novo Cliente</h2>
+            <form id="clientForm" class="space-y-4">
+                <input type="hidden" id="clientId">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="name" placeholder="Nome Completo" required class="p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50">
+                    <input type="text" id="cpf" placeholder="CPF" required class="p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <input type="text" id="govPass" placeholder="Senha Gov.br" class="p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50">
+                    <input type="text" id="inscriptions" placeholder="Inscrições/Recibos" class="p-3 border rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50">
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                        <label class="text-xs font-bold text-slate-500 ml-1 uppercase">Status da Declaração</label>
+                        <select id="statusDec" class="w-full p-3 border rounded-xl outline-none bg-slate-50">
+                            <option value="Enviada">Enviada</option>
+                            <option value="Em Processamento">Em Processamento</option>
+                            <option value="Processada">Processada</option>
+                            <option value="Em Fila de Restituição">Em Fila de Restituição</option>
+                            <option value="Malha Fina">Malha Fina</option>
+                            <option value="Pago">Pago</option>
+                        </select>
+                    </div>
+                    <div class="space-y-1">
+                        <label class="text-xs font-bold text-slate-500 ml-1 uppercase">Status do Cliente</label>
+                        <select id="statusFin" class="w-full p-3 border rounded-xl outline-none bg-slate-50">
+                            <option value="Aguardando Pagamento">Aguardando Pagamento</option>
+                            <option value="Pago">Pago</option>
+                        </select>
+                    </div>
+                </div>
+                <textarea id="notes" placeholder="Observações..." rows="2" class="w-full p-3 border rounded-xl outline-none bg-slate-50"></textarea>
+                <div class="flex justify-end gap-3 pt-4">
+                    <button type="button" onclick="closeModal()" class="px-6 py-2 text-slate-400 font-bold hover:bg-slate-100 rounded-xl">Fechar</button>
+                    <button type="submit" class="px-8 py-2 bg-indigo-600 text-white rounded-xl font-black shadow-lg">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let clients = JSON.parse(localStorage.getItem('ir_master_v1')) || [];
+        let currentFilter = { type: 'all', value: '' };
+
+        function openModal(id = null) {
+            const form = document.getElementById('clientForm');
+            form.reset();
+            document.getElementById('clientId').value = '';
+            if (id) {
+                const c = clients.find(x => x.id === id);
+                document.getElementById('clientId').value = c.id;
+                document.getElementById('name').value = c.name;
+                document.getElementById('cpf').value = c.cpf;
+                document.getElementById('govPass').value = c.govPass;
+                document.getElementById('inscriptions').value = c.inscriptions;
+                document.getElementById('statusDec').value = c.statusDec;
+                document.getElementById('statusFin').value = c.statusFin;
+                document.getElementById('notes').value = c.notes;
+                document.getElementById('modalTitle').innerText = "Editar Cliente";
+            }
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+        document.getElementById('clientForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('clientId').value;
+            const data = {
+                id: id ? parseInt(id) : Date.now(),
+                name: document.getElementById('name').value,
+                cpf: document.getElementById('cpf').value,
+                govPass: document.getElementById('govPass').value,
+                inscriptions: document.getElementById('inscriptions').value,
+                statusDec: document.getElementById('statusDec').value,
+                statusFin: document.getElementById('statusFin').value,
+                notes: document.getElementById('notes').value
+            };
+            if (id) {
+                const idx = clients.findIndex(x => x.id === parseInt(id));
+                clients[idx] = data;
+            } else { clients.push(data); }
+            localStorage.setItem('ir_master_v1', JSON.stringify(clients));
+            closeModal();
+            render();
+        });
+
+        function setFilter(type, value = '') {
+            currentFilter = { type, value };
+            render();
+        }
+
+        function deleteClient(id) {
+            if(confirm('Excluir cliente?')) {
+                clients = clients.filter(x => x.id !== id);
+                localStorage.setItem('ir_master_v1', JSON.stringify(clients));
+                render();
+            }
+        }
+
+        function render() {
+            const search = document.getElementById('search').value.toLowerCase();
+            const tableBody = document.getElementById('clientTable');
+            tableBody.innerHTML = '';
+
+            let filtered = clients.filter(c => c.name.toLowerCase().includes(search) || c.cpf.includes(search));
+
+            if (currentFilter.type === 'financeiro') {
+                filtered = filtered.filter(c => c.statusFin === currentFilter.value);
+            } else if (currentFilter.type === 'declaracao') {
+                filtered = filtered.filter(c => c.statusDec === currentFilter.value);
+            }
+
+            filtered.forEach(c => {
+                const decColor = { 'Enviada': 'bg-blue-100 text-blue-600', 'Malha Fina': 'bg-orange-100 text-orange-600', 'Pago': 'bg-emerald-100 text-emerald-600', 'Processada': 'bg-indigo-100 text-indigo-600' }[c.statusDec] || 'bg-slate-100 text-slate-600';
+                const finColor = c.statusFin === 'Pago' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white';
+
+                tableBody.innerHTML += `
+                    <tr class="hover:bg-slate-50 border-b border-slate-50 transition-colors">
+                        <td class="p-4 text-sm">
+                            <div class="font-bold text-slate-800">${c.name}</div>
+                            <div class="text-[10px] font-mono text-slate-400">${c.cpf}</div>
+                        </td>
+                        <td class="p-4 text-center">
+                            <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase ${decColor}">${c.statusDec}</span>
+                        </td>
+                        <td class="p-4 text-center">
+                            <span class="px-3 py-1 rounded-lg text-[10px] font-bold uppercase ${finColor}">${c.statusFin}</span>
+                        </td>
+                        <td class="p-4 text-right">
+                            <button onclick="openModal(${c.id})" class="text-indigo-600 font-bold mr-3 text-xs">EDITAR</button>
+                            <button onclick="deleteClient(${c.id})" class="text-red-400 font-bold text-xs">EXCLUIR</button>
+                        </td>
+                    </tr>
+                `;
+            });
+            updateDash();
+        }
+
+        function updateDash() {
+            const dash = document.getElementById('dashboard');
+            const total = clients.length;
+            const pagos = clients.filter(c => c.statusFin === 'Pago').length;
+            const malha = clients.filter(c => c.statusDec === 'Malha Fina').length;
+            const processadas = clients.filter(c => c.statusDec === 'Processada' || c.statusDec === 'Pago').length;
+
+            const percPagos = total > 0 ? Math.round((pagos/total)*100) : 0;
+            const percProc = total > 0 ? Math.round((processadas/total)*100) : 0;
+
+            dash.innerHTML = `
+                <div class="bg-white p-6 rounded-3xl shadow-sm border-b-4 border-indigo-500 stat-card">
+                    <h3 class="text-slate-400 text-xs font-bold uppercase mb-1">Total de Clientes</h3>
+                    <p class="text-3xl font-black text-slate-800">${total}</p>
+                </div>
+                <div class="bg-white p-6 rounded-3xl shadow-sm border-b-4 border-emerald-500 stat-card">
+                    <h3 class="text-slate-400 text-xs font-bold uppercase mb-1">Pagamentos Recebidos</h3>
+                    <div class="flex items-center gap-3">
+                        <p class="text-3xl font-black text-slate-800">${percPagos}%</p>
+                        <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div class="bg-emerald-500 h-full" style="width: ${percPagos}%"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-3xl shadow-sm border-b-4 border-orange-500 stat-card">
+                    <h3 class="text-slate-400 text-xs font-bold uppercase mb-1">Status Processamento</h3>
+                    <div class="flex items-center gap-3">
+                        <p class="text-3xl font-black text-slate-800">${percProc}%</p>
+                        <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div class="bg-indigo-500 h-full" style="width: ${percProc}%"></div>
+                        </div>
+                    </div>
+                    <p class="text-[10px] text-orange-600 mt-2 font-bold">${malha} cliente(s) em malha fina</p>
+                </div>
+            `;
+        }
+
+        render();
+    </script>
+</body>
+</html>
